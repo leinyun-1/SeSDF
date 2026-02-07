@@ -33,15 +33,15 @@ def normalize_3d_coordinate(p, padding=0.1):
         Corresponds to our 3D model
 
     Args:
-        p (tensor): point
-        padding (float): conventional padding paramter of ONet for unit cube, so [-0.5, 0.5] -> [-0.55, 0.55]
+        p (tensor): point in [-1, 1]
+        padding (float): conventional padding paramter of ONet for unit cube, so [-1, 1] -> [-(1+pad), (1+pad)]
     '''
-    
-    p_nor = p / (1 + padding + 10e-4) # (-0.5, 0.5)
-    p_nor = p_nor + 0.5 # range (0, 1)
-    # f there are outliers out of the range
+
+    p_nor = p / (2 * (1 + padding) + 1e-4)  # (-1, 1)
+    p_nor = p_nor + 0.5  # range (0, 1)
+    # clip to valid range
     if p_nor.max() >= 1:
-        p_nor[p_nor >= 1] = 1 - 10e-4
+        p_nor[p_nor >= 1] = 1 - 1e-4
     if p_nor.min() < 0:
         p_nor[p_nor < 0] = 0.0
     return p_nor

@@ -48,7 +48,8 @@ class HourGlass(nn.Module):
         # if the pretrained model behaves weirdly, switch with the commented line.
         # NOTE: I also found that "bicubic" works better.
         up2 = F.interpolate(low3, scale_factor=2, mode='bicubic', align_corners=True)
-        # up2 = F.interpolate(low3, scale_factor=2, mode='nearest)
+        #up2 = F.interpolate(low3, scale_factor=2, mode='bilinear', align_corners=True) # bs=2时的报错可能和bicubic不稳定有关
+        #up2 = F.interpolate(low3, scale_factor=2, mode='nearest')
 #        print(up1.shape)
 #        print(up2.shape)
         return up1 + up2

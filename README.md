@@ -19,6 +19,7 @@ We address the problem of clothed human reconstruction from a single image or un
 
 
 ## Environment configuration
+在2026-02，visg-s6上，用的是pshuman的虚拟环境
 
 The environment (in conda `yaml`) for `SeSDF` training and testing.
 ```

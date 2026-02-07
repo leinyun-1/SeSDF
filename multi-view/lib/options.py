@@ -21,6 +21,8 @@ class BaseOptions():
         g_exp.add_argument('--name', type=str, default='example',
                            help='name of the experiment. It decides where to store samples and models') # name
         g_exp.add_argument('--debug', action='store_true', help='debug mode or not') # debug
+        g_exp.add_argument('--config', type=str, default=None,
+                           help='path to a training config file (toml/json/yaml)')
 
         g_exp.add_argument('--num_views', type=int, default=1, help='How many views to use for multiview network.') #view数量
         g_exp.add_argument('--random_multiview', action='store_true', help='Select random multiview combination.')  # random multiview

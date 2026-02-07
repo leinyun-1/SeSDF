@@ -6,6 +6,7 @@ ROOT_PATH = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 import time
 import json
+import pathlib
 import numpy as np
 import cv2
 import random
@@ -18,35 +19,92 @@ from lib.mesh_util import *
 from lib.sample_util import *
 from lib.train_util import *
 from lib.data import *
+from lib.data.TrainDataset_1129 import TrainDataset_1129
 from lib.model import *
 from lib.geometry import index
 import pdb
 
+import torch.multiprocessing as mp
+mp.set_start_method('spawn', force=True)
+
 # get options
 opt = BaseOptions().parse()
+
+
+def _load_config(path):
+    if path is None:
+        return {}
+    path = pathlib.Path(path)
+    if not path.exists():
+        raise FileNotFoundError(f'Config not found: {path}')
+    ext = path.suffix.lower()
+    if ext in ('.yaml', '.yml'):
+        try:
+            import yaml
+        except Exception as e:
+            raise ImportError('PyYAML is required to load yaml config files.') from e
+        with open(path, 'r', encoding='utf-8') as f:
+            return yaml.safe_load(f)
+    raise ValueError('Only .yml/.yaml config files are supported.')
+
+
+def _apply_config(opt, cfg):
+    if not cfg:
+        return opt
+    alias = {}
+    items = []
+    keys_set = set()
+    for k, v in cfg.items():
+        if isinstance(v, dict):
+            for kk, vv in v.items():
+                items.append((kk, vv))
+                keys_set.add(kk)
+        else:
+            items.append((k, v))
+            keys_set.add(k)
+    for k, v in items:
+        k = alias.get(k, k)
+        if hasattr(opt, k):
+            setattr(opt, k, v)
+    # keep gpu_ids in sync if only gpu_id is set in config
+    if 'gpu_id' in keys_set and 'gpu_ids' not in keys_set:
+        opt.gpu_ids = str(opt.gpu_id)
+    if hasattr(opt, 'gpu_ids') and isinstance(opt.gpu_ids, int):
+        opt.gpu_ids = str(opt.gpu_ids)
+    return opt
+
+
+opt = _apply_config(opt, _load_config(opt.config))
 
 def train(opt):
     # set cuda
     cuda = torch.device('cuda:%d' % int(opt.gpu_ids.split(',')[0]))
     
     # NOTE: for our experiments through 2080ti 12G, we can just set batch_size to be 1 due to large cost of gpu memory
-    train_dataset = TrainDataset(opt, phase='train')
-        
-    test_dataset = TrainDataset(opt, phase='test')
+    def build_dataset(phase):
+        if os.path.exists(os.path.join(opt.dataroot, 'ProjParams.pkl')):
+            return TrainDataset_1129(opt, phase=phase)
+        return TrainDataset(opt, phase=phase)
+
+    train_dataset = build_dataset('train')
+    test_dataset = build_dataset('test')
+
 
     projection_mode = train_dataset.projection_mode
 
     # create data loader
     train_data_loader = DataLoader(train_dataset,
                                    batch_size=opt.batch_size, shuffle=not opt.serial_batches,
-                                   num_workers=opt.num_threads, pin_memory=opt.pin_memory)
+                                   num_workers=opt.num_threads, 
+                                   multiprocessing_context='spawn',pin_memory=opt.pin_memory)
 
     print('train data size: ', len(train_data_loader))
 
     # NOTE: for testing, batch size should be 1 and use all the points for evaluation
     test_data_loader = DataLoader(test_dataset,
                                   batch_size=1, shuffle=False,
-                                  num_workers=opt.num_threads, pin_memory=opt.pin_memory)
+                                  num_workers=opt.num_threads, 
+                                  multiprocessing_context='spawn',pin_memory=opt.pin_memory)
     print('test data size: ', len(test_data_loader))
 
     # create net
@@ -153,10 +211,6 @@ def train(opt):
                         opt.name, epoch, train_idx, len(train_data_loader),
                         error.item(), lr, opt.sigma, iter_start_time - iter_data_time, iter_net_time - iter_start_time, int(eta // 60), int(eta - 60 * (eta // 60))))
 
-            if train_idx % opt.freq_save == 0 and train_idx != 0:
-                torch.save(netG.state_dict(), '%s/%s/netG_latest' % (opt.checkpoints_path, opt.name))
-                torch.save(netG.state_dict(), '%s/%s/netG_epoch_%d' % (opt.checkpoints_path, opt.name, epoch))
-
             if train_idx % opt.freq_save_ply == 0:
                 save_path = '%s/%s/pred.ply' % (opt.results_path, opt.name)
                 r = res[0].cpu()
@@ -164,6 +218,10 @@ def train(opt):
                 save_samples_truncted_prob(save_path, points.detach().numpy(), r.detach().numpy())
 
             iter_data_time = time.time()
+
+        if (epoch + 1) % opt.freq_save == 0:
+            torch.save(netG.state_dict(), '%s/%s/netG_latest' % (opt.checkpoints_path, opt.name))
+            torch.save(netG.state_dict(), '%s/%s/netG_epoch_%d' % (opt.checkpoints_path, opt.name, epoch))
 
         # update learning rate
         lr = adjust_learning_rate(optimizerG, epoch, lr, opt.schedule, opt.gamma)

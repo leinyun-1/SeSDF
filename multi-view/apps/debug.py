@@ -13,6 +13,7 @@ from torch.utils.data import Dataset
 from lib.options import BaseOptions
 from lib.model import HGPIFuNet
 from lib.train_util import reshape_multiview_tensors, reshape_sample_tensor
+from lib.data.TrainDataset_1129 import TrainDataset_1129
 
 
 class FakeMultiViewDataset(Dataset):
@@ -141,5 +142,107 @@ def main():
     print('loss:', float(error.item()))
 
 
+def test_traindataset1129():
+    opt = BaseOptions().parse()
+    opt.dataroot = '/home/leinyun/dataset/Thuman2.1_render_1129'
+    opt.loadSize = 256
+    opt.num_views = 8
+
+    dataset = TrainDataset_1129(opt, phase='train')
+    data = dataset[0]
+
+    print('TrainDataset_1129 sample keys:', sorted(list(data.keys())))
+    print('img:', tuple(data['img'].shape))
+    print('calib:', tuple(data['calib'].shape))
+    print('smpl:', tuple(data['smpl'].shape))
+    print('smpl_face:', tuple(data['smpl_face'].shape))
+    print('smpl_normal:', tuple(data['smpl_normal'].shape))
+    print('samples:', tuple(data['samples'].shape))
+    print('surface:', tuple(data['surface'].shape))
+    print('depth_samples:', tuple(data['depth_samples'].shape))
+    print('depth_surface:', tuple(data['depth_surface'].shape))
+    print('view_id:', tuple(data['view_id'].shape))
+
+
+def test_traindataset1129_net():
+    opt = BaseOptions().parse()
+    opt.dataroot = '/home/leinyun/dataset/Thuman2.1_render_1129'
+    opt.loadSize = 256
+    opt.num_views = 8
+    opt.sigma = 0.05
+
+    dataset = TrainDataset_1129(opt, phase='train')
+    data = dataset[0]
+
+    device = torch.device('cuda:%d' % opt.gpu_id) if torch.cuda.is_available() else torch.device('cpu')
+    net = HGPIFuNet(opt, projection_mode='perspective').to(device=device)
+
+    image_tensor = data['img'].unsqueeze(0).to(device=device)
+    calib_tensor = data['calib'].unsqueeze(0).to(device=device)
+    sample_tensor = data['samples'].unsqueeze(0).to(device=device)
+    print('sample max and min', sample_tensor.max().item(), sample_tensor.min().item())
+    surface_tensor = data['surface'].unsqueeze(0).to(device=device)
+
+    smpl_tensor = data['smpl'].unsqueeze(0).to(device=device)
+    smpl_face_tensor = data['smpl_face'].unsqueeze(0).to(device=device)
+    smpl_normal_tensor = data['smpl_normal'].unsqueeze(0).to(device=device)
+
+    depth_sample_tensor = data['depth_samples'].unsqueeze(0).to(device=device)
+    depth_surface_tensor = data['depth_surface'].unsqueeze(0).to(device=device)
+    view_id_tensor = data['view_id'].unsqueeze(0).to(device=device)
+
+    label_tensor = data['labels'].unsqueeze(0).to(device=device)
+    normal_tensor = data['normals'].unsqueeze(0).to(device=device)
+    sdf_tensor = data['sample_sdf'].unsqueeze(0).to(device=device)
+
+    image_tensor, calib_tensor = reshape_multiview_tensors(image_tensor, calib_tensor)
+    if opt.num_views > 1:
+        sample_tensor = reshape_sample_tensor(sample_tensor, opt.num_views)
+        surface_tensor = reshape_sample_tensor(surface_tensor, opt.num_views)
+
+    net.train()
+    res, error = net.forward(
+        image_tensor,
+        sample_tensor,
+        surface_tensor,
+        calib_tensor,
+        smpl_vertex=smpl_tensor,
+        smpl_face=smpl_face_tensor,
+        smpl_normal=smpl_normal_tensor,
+        depth_sample=depth_sample_tensor,
+        depth_surface=depth_surface_tensor,
+        labels=label_tensor,
+        normals=normal_tensor,
+        sdf=sdf_tensor,
+        view_id=view_id_tensor,
+    )
+    print('TrainDataset_1129 + net forward ok')
+    print('pred shape:', tuple(res.shape))
+    print('loss:', float(error.item()))
+
+
+def make_train_test_split():
+    '''
+    在 /home/leinyun/dataset/Thuman2.1_render_1129/ 下创建 train1.txt 和 test2.txt
+    其中train1.txt 包含前421个模型名称（0000，0001，，，0420），test2.txt 包含第422个到第526个（0421，0422，，，0525）
+    每个sub一行
+    '''
+    root = '/home/leinyun/dataset/Thuman2.1_render_1129'
+    train_path = os.path.join(root, 'train1.txt')
+    test_path = os.path.join(root, 'test2.txt')
+
+    train_ids = [f'{i:04d}' for i in range(0, 421)]
+    test_ids = [f'{i:04d}' for i in range(421, 526)]
+
+    with open(train_path, 'w', encoding='utf-8') as f:
+        f.write('\n'.join(train_ids) + '\n')
+    with open(test_path, 'w', encoding='utf-8') as f:
+        f.write('\n'.join(test_ids) + '\n')
+
+    print('Wrote', train_path, 'and', test_path)
+
 if __name__ == '__main__':
-    main()
+    #main()
+    #test_traindataset1129()
+    #test_traindataset1129_net()
+    make_train_test_split()

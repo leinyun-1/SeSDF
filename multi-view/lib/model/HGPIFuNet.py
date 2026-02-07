@@ -165,10 +165,10 @@ class HGPIFuNet(BasePIFuNet):
 
         # normalize the canonical points to [-0.5, 0.5]
         points_scale = points_canon.clone()
-        points_scale[:, 1, :] = points_scale[:, 1, :] - py_min
-        points_scale = points_scale / (py_max - py_min)
-        points_scale[:, 1, :] = points_scale[:, 1, :] - 0.5
-        points_norm = normalize_3d_coordinate(points_scale, padding=0.1)
+        # points_scale[:, 1, :] = points_scale[:, 1, :] - py_min
+        # points_scale = points_scale / (py_max - py_min)
+        # points_scale[:, 1, :] = points_scale[:, 1, :] - 0.5
+        points_norm = normalize_3d_coordinate(points_scale, padding=0.1) # 其他地方尺度都没问题，包括2d索引和计算smpl sdf，但是这里必须要求询问点在-1到1.
 
         sdf_points = points_norm.permute(0, 2, 1).contiguous()
         sdf_smpl, normal_smpl = cal_sdf(smpl_vertex.float(), smpl_face, smpl_normal, sdf_points.detach().float())
@@ -199,7 +199,7 @@ class HGPIFuNet(BasePIFuNet):
             # add 3d feature
             smpl_feats = self.im_smpl_grid_feats
 
-            points_norm_grid = points_norm.clone() # 其他地方尺度都没问题，包括2d索引和计算smpl sdf，但是这里必须要求询问点在-0.5到0.5.
+            points_norm_grid = points_norm.clone() 
             points_norm_grid -= 0.5
             points_norm_grid *= 2
 

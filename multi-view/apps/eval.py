@@ -10,6 +10,7 @@ import torch
 from lib.options import BaseOptions
 from lib.train_util import gen_mesh
 from lib.data import TrainDataset
+from lib.data.TrainDataset_1129 import TrainDataset_1129
 from lib.model import HGPIFuNet
 
 
@@ -78,7 +79,10 @@ if __name__ == '__main__':
         opt.dataroot_512 = opt.test_folder_path
 
     # Build dataset from processed multi-view data
-    dataset = TrainDataset(opt, phase='test')
+    if os.path.exists(os.path.join(opt.dataroot, 'ProjParams.pkl')):
+        dataset = TrainDataset_1129(opt, phase='test')
+    else:
+        dataset = TrainDataset(opt, phase='test')
     evaluator = Evaluator(opt, projection_mode=dataset.projection_mode)
 
     if len(dataset) == 0:

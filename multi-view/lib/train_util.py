@@ -17,26 +17,24 @@ def MeshNormalizer(tdmm_vertices):
     tdmm_vertices_norm = tdmm_vertices_norm.permute(0, 2, 1)
 
     tdmm_vertices_norm[:, 1, :] = tdmm_vertices_norm[:, 1, :] - py_min
-    tdmm_vertices_norm = tdmm_vertices_norm / (py_max - py_min)
-    tdmm_vertices_norm[:, 1, :] = tdmm_vertices_norm[:, 1, :] - 0.5
+    tdmm_vertices_norm[:, 1, :] = tdmm_vertices_norm[:, 1, :] - 1
         
     return py_min, py_max, tdmm_vertices_norm
     
 def normalize_3d_coordinate(p, padding=0.1):
-    '''
-    Normalize coordinate to [0, 1] for unit cube experiments.
+    ''' Normalize coordinate to [0, 1] for unit cube experiments.
         Corresponds to our 3D model
 
     Args:
-        p (tensor): point
-        padding (float): conventional padding paramter of ONet for unit cube, so [-0.5, 0.5] -> [-0.55, 0.55]
+        p (tensor): point in [-1, 1]
+        padding (float): conventional padding paramter of ONet for unit cube, so [-1, 1] -> [-(1+pad), (1+pad)]
     '''
-    
-    p_nor = p / (1 + padding + 10e-4) # (-0.5, 0.5)
-    p_nor = p_nor + 0.5 # range (0, 1)
-    # f there are outliers out of the range
+
+    p_nor = p / (2 * (1 + padding) + 1e-4)  # (-1, 1)
+    p_nor = p_nor + 0.5  # range (0, 1)
+    # clip to valid range
     if p_nor.max() >= 1:
-        p_nor[p_nor >= 1] = 1 - 10e-4
+        p_nor[p_nor >= 1] = 1 - 1e-4
     if p_nor.min() < 0:
         p_nor[p_nor < 0] = 0.0
     return p_nor
