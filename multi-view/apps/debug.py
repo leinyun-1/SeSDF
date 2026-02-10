@@ -241,8 +241,14 @@ def make_train_test_split():
 
     print('Wrote', train_path, 'and', test_path)
 
+def test_cuda():
+    print(torch.cuda.get_device_name(0), torch.cuda.get_device_capability(0))
+    print(torch.cuda.get_device_name(1), torch.cuda.get_device_capability(1))
+
+
 if __name__ == '__main__':
     #main()
     #test_traindataset1129()
     #test_traindataset1129_net()
-    make_train_test_split()
+    #make_train_test_split()
+    test_cuda()

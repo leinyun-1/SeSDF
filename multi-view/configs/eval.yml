@@ -1,0 +1,27 @@
+# Example evaluation config for multi-view pipeline (YAML only)
+name: eval_epoch_23
+
+data:
+  # Root of the processed dataset
+  dataroot: /home/leinyun/dataset/Thuman2.1_render_1129
+  loadSize: 512
+  num_views: 8
+
+sampling:
+  # Needed by dataset to generate query points
+  sigma: 0.02
+  num_sample_inout: 5000
+
+runtime:
+  gpu_id: 0
+  num_threads: 2
+  pin_memory: true
+
+testing:
+  resolution: 512
+  num_gen_mesh_test: 105
+  # test_folder_path: /path/to/override/dataroot
+
+paths:
+  load_netG_checkpoint_path: /home/leinyun/winshare_2/experiment/sesdf/ckpt/0207_train/netG_latest
+  results_path: /home/leinyun/winshare_2/experiment/sesdf/result/0207_train/

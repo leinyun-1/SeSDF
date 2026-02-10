@@ -5,6 +5,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')
 ROOT_PATH = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 import json
+import pathlib
 import torch
 
 from lib.options import BaseOptions
@@ -15,6 +16,52 @@ from lib.model import HGPIFuNet
 
 
 opt = BaseOptions().parse()
+
+
+def _load_config(path):
+    if path is None:
+        return {}
+    path = pathlib.Path(path)
+    if not path.exists():
+        raise FileNotFoundError(f'Config not found: {path}')
+    ext = path.suffix.lower()
+    if ext in ('.yaml', '.yml'):
+        try:
+            import yaml
+        except Exception as e:
+            raise ImportError('PyYAML is required to load yaml config files.') from e
+        with open(path, 'r', encoding='utf-8') as f:
+            return yaml.safe_load(f)
+    raise ValueError('Only .yml/.yaml config files are supported.')
+
+
+def _apply_config(opt, cfg):
+    if not cfg:
+        return opt
+    alias = {}
+    items = []
+    keys_set = set()
+    for k, v in cfg.items():
+        if isinstance(v, dict):
+            for kk, vv in v.items():
+                items.append((kk, vv))
+                keys_set.add(kk)
+        else:
+            items.append((k, v))
+            keys_set.add(k)
+    for k, v in items:
+        k = alias.get(k, k)
+        if hasattr(opt, k):
+            setattr(opt, k, v)
+    # keep gpu_ids in sync if only gpu_id is set in config
+    if 'gpu_id' in keys_set and 'gpu_ids' not in keys_set:
+        opt.gpu_ids = str(opt.gpu_id)
+    if hasattr(opt, 'gpu_ids') and isinstance(opt.gpu_ids, int):
+        opt.gpu_ids = str(opt.gpu_ids)
+    return opt
+
+
+opt = _apply_config(opt, _load_config(opt.config))
 
 
 def _squeeze_batch(tensor):
@@ -55,7 +102,7 @@ class Evaluator:
     def _prepare_data(self, data):
         # Remove batch dimension if present.
         data = dict(data)
-        for key in ['img', 'calib', 'smpl', 'smpl_face', 'smpl_normal', 'view_id', 'depth_samples', 'depth_surface']:
+        for key in ['img', 'calib', 'smpl', 'smpl_face', 'smpl_normal', 'view_id', 'depth_samples', 'depth_surface', 'depth_maps']:
             if key in data:
                 data[key] = _squeeze_batch(data[key])
 

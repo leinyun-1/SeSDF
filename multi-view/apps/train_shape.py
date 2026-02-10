@@ -29,6 +29,8 @@ mp.set_start_method('spawn', force=True)
 
 # get options
 opt = BaseOptions().parse()
+torch.cuda.set_device(int(opt.gpu_id))
+
 
 
 def _load_config(path):
@@ -78,7 +80,8 @@ opt = _apply_config(opt, _load_config(opt.config))
 
 def train(opt):
     # set cuda
-    cuda = torch.device('cuda:%d' % int(opt.gpu_ids.split(',')[0]))
+    cuda = torch.device('cuda:%d' % int(opt.gpu_id))
+    print(opt.gpu_id)
     
     # NOTE: for our experiments through 2080ti 12G, we can just set batch_size to be 1 due to large cost of gpu memory
     def build_dataset(phase):

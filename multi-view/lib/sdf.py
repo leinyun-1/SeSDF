@@ -57,8 +57,8 @@ def eval_grid_octree(coords, eval_func, py_min, py_max,
 
     sdf = np.zeros(resolution) # 建立sdf零矩阵
 
-    dirty = np.ones(resolution, dtype=np.bool) # dirty = type为bool型的一矩阵（维度=resolutino）
-    grid_mask = np.zeros(resolution, dtype=np.bool) # grid_mask 为bool型的零矩阵（维度=resolution）
+    dirty = np.ones(resolution, dtype=bool) # dirty = type为bool型的一矩阵（维度=resolutino）
+    grid_mask = np.zeros(resolution, dtype=bool) # grid_mask 为bool型的零矩阵（维度=resolution）
 
     reso = resolution[0] // init_resolution # resX // 64
     while reso > 0: # 输入的resolution大于64

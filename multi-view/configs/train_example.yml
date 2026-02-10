@@ -20,6 +20,8 @@ training:
   batch_size: 2
   learning_rate: 0.0001
   num_epoch: 100
+  continue_train: True
+  resume_epoch: 22
   freq_plot: 10  # per iteration
   freq_save: 1   # per epoch
   freq_save_ply: 50 # per iteration

@@ -3,6 +3,7 @@ import numpy as np
 import torch
 import trimesh
 from .sdf import create_grid, eval_grid_octree, eval_grid
+from .geometry import index
 from kaolin.ops.mesh import check_sign
 from kaolin.metrics.trianglemesh import point_to_mesh_distance
 from pytorch3d.structures import Meshes
@@ -172,7 +173,8 @@ def reconstruction(net, cuda, calib_tensor, smpl_tensor, smpl_vertex_norm, smpl_
 
 def reconstruction_mv(net, cuda, calib_tensor, smpl_tensor, smpl_vertex_norm, smpl_face_tensor, smpl_normal,
                       resolution, b_min, b_max, py_min=None, py_max=None,
-                      use_octree=False, num_samples=10000, transform=None, view_id=None): # return verts, faces, normals, values
+                      use_octree=False, num_samples=10000, transform=None, view_id=None,
+                      depth_maps=None, depth_samples=None): # return verts, faces, normals, values
     '''
     Multi-view mesh reconstruction using occlusion-aware depth fusion.
     This mirrors reconstruction() but respects net.num_views.
@@ -191,34 +193,53 @@ def reconstruction_mv(net, cuda, calib_tensor, smpl_tensor, smpl_vertex_norm, sm
         if view_id_tensor.dim() == 4:
             view_id_tensor = view_id_tensor[0]
 
+    depth_maps_t = None
+    if depth_maps is not None:
+        depth_maps_t = depth_maps
+        if depth_maps_t.dim() == 3:
+            depth_maps_t = depth_maps_t.unsqueeze(1)
+        depth_maps_t = depth_maps_t.to(device=cuda).float()
+
+
     def eval_func(points, py_min, py_max):
         points = np.expand_dims(points, axis=0)
         num_views = getattr(net, 'num_views', 1)
         points = np.repeat(points, num_views, axis=0)
         samples = torch.from_numpy(points).to(device=cuda).float()
 
-        depth = []
-        for i in range(num_views):
-            samples_i = samples[i, :, :].permute(1, 0).cpu()
-            if view_id_tensor is not None:
-                R = view_id_tensor[i].float()
-                smpl_vi = torch.mm(smpl_tensor, R.T).cpu()
-            else:
-                smpl_vi = smpl_tensor.cpu()
-            smpl_depth = smpl_vi[:, 2:3]
-            smpl_fi = smpl_face_tensor.cpu()
-            smpl_obj = trimesh.Trimesh(vertices=smpl_vi, faces=smpl_fi)
-            rmi = RayMeshIntersector(smpl_obj, scale_to_box=False)
+        depth = None
+        points_num = samples.shape[2]
+        if depth_maps_t is not None:
+            xyz = net.projection(samples, calib_tensor)
+            uv = xyz[:, :2, :]
+            depth = index(depth_maps_t, uv)[:, 0, :]
+            in_img = (uv[:, 0, :] >= -1.0) & (uv[:, 0, :] <= 1.0) & (uv[:, 1, :] >= -1.0) & (uv[:, 1, :] <= 1.0)
+            depth[~in_img] = 1e6
+        else:
+            depth = []
+            for i in range(num_views):
+                samples_i = samples[i, :, :].permute(1, 0).cpu()
+                if view_id_tensor is not None:
+                    R = view_id_tensor[i].float()
+                    smpl_vi = torch.mm(smpl_tensor, R.T).cpu()
+                else:
+                    smpl_vi = smpl_tensor.cpu()
+                smpl_depth = smpl_vi[:, 2:3]
+                smpl_fi = smpl_face_tensor.cpu()
+                if smpl_fi.dim() == 3:
+                    smpl_fi = smpl_fi[0]
+                smpl_obj = trimesh.Trimesh(vertices=smpl_vi, faces=smpl_fi)
+                rmi = RayMeshIntersector(smpl_obj, scale_to_box=False)
 
-            ray_dirs = np.zeros_like(samples_i)
-            ray_dirs[:, 2] = -1.0
+                ray_dirs = np.zeros_like(samples_i)
+                ray_dirs[:, 2] = -1.0
 
-            hit_face_samples = rmi.intersects_first(ray_origins=samples_i, ray_directions=ray_dirs)
-            hit_vertices_samples = smpl_fi[hit_face_samples, :]
-            hit_depth_samples = smpl_depth[hit_vertices_samples[:, 0], 0].unsqueeze(0).unsqueeze(0)
-            depth.append(hit_depth_samples)
+                hit_face_samples = rmi.intersects_first(ray_origins=samples_i, ray_directions=ray_dirs)
+                hit_vertices_samples = smpl_fi[hit_face_samples, :]
+                hit_depth_samples = smpl_depth[hit_vertices_samples[:, 0], 0].unsqueeze(0).unsqueeze(0)
+                depth.append(hit_depth_samples)
 
-        depth = torch.cat(depth, dim=1).to(device=cuda).float()
+            depth = torch.cat(depth, dim=1).to(device=cuda).float()
 
         net.query(samples, calib_tensor, smpl_vertex_norm, smpl_face_tensor, smpl_normal, depth,
                   transforms=transform, py_min=py_min, py_max=py_max, surface=False, view_id=view_id_tensor)
@@ -231,11 +252,12 @@ def reconstruction_mv(net, cuda, calib_tensor, smpl_tensor, smpl_vertex_norm, sm
         sdf = eval_grid(coords, eval_func, py_min, py_max, num_samples=num_samples)
 
     try:
-        verts, faces, normals, values = measure.marching_cubes_lewiner(sdf, 0.5)
+        verts, faces, normals, values = measure.marching_cubes(sdf, 0.5)
         verts = np.matmul(mat[:3, :3], verts.T) + mat[:3, 3:4]
         verts = verts.T
         return verts, faces, normals, values
-    except:
+    except Exception as e:
+        print(e)
         print('error cannot marching cubes')
         return -1
 

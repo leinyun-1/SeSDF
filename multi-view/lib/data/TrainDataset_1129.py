@@ -129,6 +129,7 @@ class TrainDataset_1129(Dataset):
         view_id_list = []
         depth_sample_list = []
         depth_surface_list = []
+        depth_map_list = []
 
         # canonical smpl
         smpl_vertex, smpl_face, smpl_normal = self._load_smpl(subject)
@@ -197,8 +198,10 @@ class TrainDataset_1129(Dataset):
 
             depth_sample_list.append(sample_depth(sample_data['samples'].unsqueeze(0)))
             depth_surface_list.append(sample_depth(sample_data['surface'].unsqueeze(0)))
+            if not self.is_train:
+                depth_map_list.append(depth_map_t.squeeze(0))
 
-        return {
+        result = {
             'img': torch.stack(render_list, dim=0),
             'calib': torch.stack(calib_list, dim=0),
             'smpl': smpl_vertex,
@@ -209,6 +212,9 @@ class TrainDataset_1129(Dataset):
             'depth_surface': torch.stack(depth_surface_list, dim=0),
             **sample_data
         }
+        if depth_map_list:
+            result['depth_maps'] = torch.stack(depth_map_list, dim=0)
+        return result
 
     def select_sampling_method(self, subject):
         if not self.is_train:
