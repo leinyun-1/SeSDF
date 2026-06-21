@@ -1,5 +1,5 @@
 # Example training config for multi-view pipeline (YAML only)
-name: 0207_train
+name: 0303_train_wi_fixed_sdf_loss_and_fixed_sdf_mlp
 
 data:
   # Root of the processed dataset
@@ -13,6 +13,7 @@ sampling:
 
 runtime:
   gpu_id: 0
+  #CUDA_VISIBLE_DEVICES=1
   num_threads: 8
   pin_memory: true
 
@@ -20,10 +21,10 @@ training:
   batch_size: 2
   learning_rate: 0.0001
   num_epoch: 100
-  continue_train: True
-  resume_epoch: 22
+  continue_train: False
+  resume_epoch: -1
   freq_plot: 10  # per iteration
-  freq_save: 1   # per epoch
+  freq_save: 2   # per epoch
   freq_save_ply: 50 # per iteration
 
 paths:

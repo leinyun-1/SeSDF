@@ -1,5 +1,5 @@
 # Example evaluation config for multi-view pipeline (YAML only)
-name: eval_epoch_23
+name: eval_epoch_11
 
 data:
   # Root of the processed dataset
@@ -18,10 +18,10 @@ runtime:
   pin_memory: true
 
 testing:
-  resolution: 512
+  resolution: 768
   num_gen_mesh_test: 105
   # test_folder_path: /path/to/override/dataroot
 
 paths:
-  load_netG_checkpoint_path: /home/leinyun/winshare_2/experiment/sesdf/ckpt/0207_train/netG_latest
-  results_path: /home/leinyun/winshare_2/experiment/sesdf/result/0207_train/
+  load_netG_checkpoint_path: /home/leinyun/winshare_2/experiment/sesdf/ckpt/0303_train_wi_fixed_sdf_loss_and_fixed_sdf_mlp/netG_epoch_11
+  results_path: /home/leinyun/winshare_2/experiment/sesdf/result/0303_train_wi_fixed_sdf_loss_and_fixed_sdf_mlp/

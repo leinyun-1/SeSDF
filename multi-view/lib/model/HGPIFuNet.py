@@ -83,7 +83,8 @@ class HGPIFuNet(BasePIFuNet):
             filter_channels=self.opt.mlp_dim_sdf,
             num_views=self.opt.num_views,
             no_residual=self.opt.no_residual,
-            last_op=nn.Sigmoid())
+            #last_op=nn.Sigmoid(),
+            last_op=None)
 
         # 2D features are fused explicitly; avoid internal view-mean in MLPs.
         self.surface_classifier_occ.num_views = 1
@@ -252,7 +253,7 @@ class HGPIFuNet(BasePIFuNet):
         error_sdf /= len(self.intermediate_preds_surface_list)
         
         for preds in self.intermediate_preds_samples_list:
-            error_sdf_s += (preds - self.labels_sdf).mean()
+            error_sdf_s += (preds - self.labels_sdf).abs().mean()
         error_sdf_s /= len(self.intermediate_preds_samples_list)
         
         for preds in self.intermediate_preds_samples_grad_list:

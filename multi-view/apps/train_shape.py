@@ -252,6 +252,16 @@ def train(opt):
                 print('eval train MSE: {0:06f} IOU: {1:06f} prec: {2:06f} recall: {3:06f}'.format(*train_errors))
                 MSE, IOU, prec, recall = train_errors
 
+                error_log = os.path.join(opt.results_path, opt.name, 'error.txt')
+                with open(error_log, 'a') as outfile:
+                    outfile.write(
+                        'epoch: {0} | test MSE: {1:.06f} IOU: {2:.06f} prec: {3:.06f} recall: {4:.06f} | '
+                        'train MSE: {5:.06f} IOU: {6:.06f} prec: {7:.06f} recall: {8:.06f}\n'.format(
+                            epoch, test_errors[0], test_errors[1], test_errors[2], test_errors[3],
+                            train_errors[0], train_errors[1], train_errors[2], train_errors[3]
+                        )
+                    )
+
         
 
 if __name__ == '__main__':

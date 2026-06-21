@@ -46,4 +46,6 @@ mesh/
 
 
 
-multi-view/apps/train_shape.py中，更改参数只能对opt的属性进行赋值，也就是必须写在py代码里。帮我实现从config文件中载入参数，config文件存放在mutli-view/configs/下。 config文件中包括如下常用参数： dataroot,loadSize,num_views,sigma,
+<!-- multi-view/apps/train_shape.py中，更改参数只能对opt的属性进行赋值，也就是必须写在py代码里。帮我实现从config文件中载入参数，config文件存放在mutli-view/configs/下。 config文件中包括如下常用参数： dataroot,loadSize,num_views,sigma, -->
+
+

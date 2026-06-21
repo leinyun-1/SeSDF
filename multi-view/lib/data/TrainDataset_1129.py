@@ -30,7 +30,7 @@ class TrainDataset_1129(Dataset):
 
         self.IMG = os.path.join(self.root, 'image')
         self.MASK = os.path.join(self.root, 'mask')
-        self.DEPTH = os.path.join(self.root, 'smpl_depth')
+        self.DEPTH = os.path.join(self.root, 'smpl_depth_npz')
         self.PARAM = os.path.join(self.root, 'ProjParams.pkl')
 
         dataset_root = os.path.dirname(self.root)
@@ -149,7 +149,7 @@ class TrainDataset_1129(Dataset):
 
             img_path = os.path.join(self.IMG, f'{subject}_{vid}_{variant}.png')
             mask_path = os.path.join(self.MASK, f'{subject}_{vid}_{variant}_mask.png')
-            depth_path = os.path.join(self.DEPTH, f'{subject}_{vid}.png')
+            depth_path = os.path.join(self.DEPTH, f'{subject}_{vid}.npz')
 
             image = Image.open(img_path).convert('RGB')
             mask = Image.open(mask_path).convert('L')
@@ -175,15 +175,13 @@ class TrainDataset_1129(Dataset):
             view_id_list.append(torch.from_numpy(R).float())
 
             # depth map sampling (perspective projection)
-            depth_map = cv2.imread(depth_path, cv2.IMREAD_UNCHANGED)
+            depth_map = np.load(depth_path)['depth'] # np.array
             if depth_map is None:
                 raise FileNotFoundError(depth_path)
             if depth_map.ndim == 3:
                 depth_map = depth_map[:, :, 0]
             if depth_map.shape[0] != self.load_size or depth_map.shape[1] != self.load_size:
                 depth_map = cv2.resize(depth_map, (self.load_size, self.load_size), interpolation=cv2.INTER_LINEAR)
-            depth_map = depth_map.astype(np.float32) / 255.0
-            depth_map = 1.0 / np.clip(depth_map, 1e-6, None)
 
             depth_map_t = torch.from_numpy(depth_map).unsqueeze(0).unsqueeze(0)  # [1,1,H,W]
             calib_t = calib.unsqueeze(0)

@@ -216,6 +216,7 @@ def reconstruction_mv(net, cuda, calib_tensor, smpl_tensor, smpl_vertex_norm, sm
             in_img = (uv[:, 0, :] >= -1.0) & (uv[:, 0, :] <= 1.0) & (uv[:, 1, :] >= -1.0) & (uv[:, 1, :] <= 1.0)
             depth[~in_img] = 1e6
         else:
+            print("no input smpl depth, using ray-mesh intersection to get depth")
             depth = []
             for i in range(num_views):
                 samples_i = samples[i, :, :].permute(1, 0).cpu()
